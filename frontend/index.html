@@ -32,18 +32,18 @@
 </section>
 <section class="workspace" id="try">
 <div>
-<div class="section-head"><div class="section-title"><span class="section-icon">▣</span>Live Camera Feed</div><span class="status-pill" id="cameraBadge">Camera Inactive</span></div>
-<div class="camera-card"><video id="cameraFeed" class="feed" autoplay muted playsinline></video><canvas id="captureCanvas" width="640" height="480" class="sr-only"></canvas><div id="cameraOverlay" class="overlay"><div class="cam-icon">▣</div><strong id="cameraState">Your camera is waiting</strong><p>Allow camera access to start recognizing ASL signs.</p><button id="enableCameraBtn" class="enable-btn" type="button">Enable Camera &nbsp;→</button></div><div class="camera-controls"><button id="webcamBtn" class="selected" type="button">◎ &nbsp;Webcam</button><button id="uploadBtn" type="button">▧ &nbsp;Upload Image</button><button id="pauseBtn" type="button">Ⅱ &nbsp;Pause</button></div></div>
+<div class="section-head"><div class="section-title"><span class="section-icon">▣</span>Camera &amp; Local Image</div><span class="status-pill" id="cameraBadge">Camera Inactive</span></div>
+<div class="camera-card"><video id="cameraFeed" class="feed" autoplay muted playsinline></video><input id="imageInput" type="file" accept="image/jpeg,image/png,image/webp" hidden><canvas id="captureCanvas" width="640" height="480" class="sr-only"></canvas><div id="cameraOverlay" class="overlay"><div class="cam-icon">▣</div><strong id="cameraState">Your camera is waiting</strong><p>Allow camera access to start recognizing ASL signs.</p><button id="enableCameraBtn" class="enable-btn" type="button">Enable Camera &nbsp;→</button></div><div class="camera-controls"><button id="webcamBtn" class="selected" type="button">◎ &nbsp;Webcam</button><button id="uploadBtn" type="button">▧ &nbsp;Upload Image</button><button id="pauseBtn" type="button">Ⅱ &nbsp;Pause</button></div></div>
 </div>
 <div class="right-col">
 <div><div class="section-head"><div class="section-title"><span class="section-icon">▥</span>Prediction</div><span class="status-pill" id="modelBadge">Loading AI…</span></div>
 <div class="prediction-box"><div class="prediction-label">Top Prediction</div><div class="prediction-main"><div class="letter-box"><div class="muted">Letter</div><div class="big-letter" id="predictionLetter">—</div></div><div class="confidence-box"><div class="muted">Confidence</div><div class="confidence" id="confidenceValue">—</div><div class="bar"><span id="confidenceBar"></span></div></div></div></div></div>
 <div class="top3"><h3>Top 3 Predictions</h3><div class="rowpred"><span class="rank">1</span><strong id="top1Label">—</strong><span class="pct" id="top1Pct">—</span><div class="bar" style="grid-column:2/4;margin-top:-3px"><span id="top1Bar"></span></div></div><div class="rowpred"><span class="rank">2</span><strong id="top2Label">—</strong><span class="pct" id="top2Pct">—</span><div class="bar" style="grid-column:2/4;margin-top:-3px"><span id="top2Bar"></span></div></div><div class="rowpred"><span class="rank">3</span><strong id="top3Label">—</strong><span class="pct" id="top3Pct">—</span><div class="bar" style="grid-column:2/4;margin-top:-3px"><span id="top3Bar"></span></div></div></div>
-<div class="tip-box"><span>♧</span><div><strong>Quick tip</strong><p id="translationText">Keep your hand clearly visible and steady for better accuracy.</p></div></div>
+<div class="tip-box"><span>♧</span><div><strong>Quick tip</strong><p id="translationText" aria-live="polite">Keep your hand clearly visible and steady for better accuracy.</p></div></div>
 </div>
 </section>
 <section class="sentence-panel" id="how"><div class="section-head"><div class="section-title"><span class="section-icon">✧</span>Build Your Sentence</div><span class="muted">Shortcuts: A · Space · B · T</span></div><div id="sentenceText" class="sentence" aria-live="polite">Loading local model…</div><div class="sentence-actions"><button id="addBtn" class="btn-main" type="button" disabled>Add Letter (—)</button><button id="spaceBtn" class="btn-alt" type="button">＋ Space</button><button id="backspaceBtn" class="btn-alt" type="button">⌫ Delete</button><button id="speakBtn" class="btn-alt" type="button" aria-label="Speak sentence">◖ Speak</button><button id="clearBtn" class="btn-alt" type="button">Clear</button><button id="startSessionBtn" class="btn-alt" type="button">Start Session</button></div></section>
-<section class="features" id="alphabet"><article class="feature"><div class="feature-icon">ϟ</div><h3>Real-Time Detection</h3><p>Instantly recognizes ASL letters using your webcam with smooth and responsive AI inference.</p></article><article class="feature"><div class="feature-icon">♢</div><h3>100% Private</h3><p>Everything runs in your browser. No video or images are stored or sent to a server.</p></article><article class="feature"><div class="feature-icon">⌘</div><h3>26 ASL Letters</h3><p>Supports the full A–Z alphabet using a lightweight TensorFlow.js model.</p></article><article class="feature"><div class="feature-icon">✧</div><h3>Accessible for Everyone</h3><p>Helps bridge communication gaps and promotes inclusivity through AI.</p></article></section>
+<section class="features" id="alphabet"><article class="feature"><div class="feature-icon">ϟ</div><h3>Real-Time Detection</h3><p>Instantly recognizes ASL letters using your webcam with smooth and responsive AI inference.</p></article><article class="feature"><div class="feature-icon">♢</div><h3>100% Private</h3><p>Everything runs in your browser. No video or images are stored or sent to a server.</p></article><article class="feature"><div class="feature-icon">⌘</div><h3>26 ASL Letters</h3><p>Classifies A–Z hand shapes. A still image cannot verify the movement used for J and Z.</p></article><article class="feature"><div class="feature-icon">✧</div><h3>Accessible for Everyone</h3><p>Helps bridge communication gaps and promotes inclusivity through AI.</p></article></section>
 </main><footer class="footer"><span>ASL Vision · AI-powered sign language recognition</span><span>Designed for accessibility · Runs locally in your browser</span></footer>
 </div>
     <script type="module">
@@ -113,6 +113,10 @@
       let currentPrediction = null;
       let model = null;
       let handLandmarker = null;
+      let photoDetector;
+      let visionFiles;
+      let modeVersion = 0;
+      let cameraPending = false;
       let lastVideoTime = -1;
       let recentPredictions = [];
       let sentence = localStorage.getItem("aslSentence") || "";
@@ -173,6 +177,7 @@
             throw new Error("Model shape must be 63 input features and 26 A–Z outputs.");
           }
           const vision = await FilesetResolver.forVisionTasks(WASM_URL);
+          visionFiles = vision;
           const handLandmarkerOptions = {
             baseOptions: { modelAssetPath: HAND_MODEL_URL, delegate: "GPU" },
             runningMode: "VIDEO",
@@ -201,20 +206,27 @@
       }
 
       async function startCamera() {
-        if (mediaStream) return;
+        if (mediaStream || cameraPending) return;
         if (!model || !handLandmarker) {
           setTranslation("The local model is still loading or failed to load.");
           return;
         }
+        const version = ++modeVersion;
+        cameraPending = true;
+        currentPrediction = null;
+        refreshAddButton();
         enableCameraBtn.disabled = true;
         cameraState.textContent = "Requesting camera permission…";
         try {
-          mediaStream = await navigator.mediaDevices.getUserMedia({
+          const stream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
             audio: false
           });
+          if (version !== modeVersion) { stream.getTracks().forEach((track) => track.stop()); return; }
+          mediaStream = stream;
           cameraFeed.srcObject = mediaStream;
           await cameraFeed.play();
+          if (version !== modeVersion) return;
           cameraFeed.classList.add("active");
           cameraOverlay.classList.add("hidden");
           cameraState.textContent = "Camera active";
@@ -222,11 +234,14 @@
           if (predictionLoop) clearInterval(predictionLoop);
           predictionLoop = window.setInterval(predictFrame, 180);
         } catch (error) {
+          if (version !== modeVersion) return;
           cameraState.textContent = "Camera unavailable";
           setTranslation("Camera error: " + error.message + ". Allow camera access and use HTTPS or localhost.");
           if (mediaStream) mediaStream.getTracks().forEach((track) => track.stop());
           mediaStream = null;
           enableCameraBtn.disabled = false;
+        } finally {
+          cameraPending = false;
         }
       }
 
@@ -235,6 +250,7 @@
             cameraFeed.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
             cameraFeed.currentTime === lastVideoTime) return;
         predictionInFlight = true;
+        const version = modeVersion;
         lastVideoTime = cameraFeed.currentTime;
         try {
           const result = handLandmarker.detectForVideo(cameraFeed, performance.now());
@@ -242,27 +258,15 @@
           if (!landmarks) {
             recentPredictions = [];
             currentPrediction = null;
+            renderRanks([]);
             setTranslation("No hand detected. Keep your hand in frame.");
             refreshAddButton();
             return;
           }
-          const features = normalizeLandmarks(landmarks);
-          if (!features || features.length !== 63) throw new Error("Hand landmark extraction failed.");
-          const input = tf.tensor2d([features], [1, 63], "float32");
-          const output = model.predict(input);
-          let probabilities;
-          try {
-            probabilities = await output.data();
-          } finally {
-            input.dispose();
-            output.dispose();
-          }
-          let topIndex = 0;
-          for (let i = 1; i < probabilities.length; i++) {
-            if (probabilities[i] > probabilities[topIndex]) topIndex = i;
-          }
-          const confidence = Number(probabilities[topIndex]);
-          const label = String.fromCharCode(65 + topIndex);
+          const ranked = await scoreHand(landmarks);
+          if (modeVersion !== version) return;
+          renderRanks(ranked);
+          const {label, confidence} = ranked[0];
           if (confidence < CONFIDENCE_THRESHOLD) {
             recentPredictions = [];
             currentPrediction = null;
@@ -280,10 +284,105 @@
           }
           refreshAddButton();
         } catch (error) {
+          if (version !== modeVersion) return;
           console.error("Prediction failed:", error);
           setTranslation("Prediction error: " + error.message);
         } finally {
           predictionInFlight = false;
+        }
+      }
+
+      async function scoreHand(landmarks) {
+        const features = normalizeLandmarks(landmarks);
+        if (!features || !features.every(Number.isFinite) || !features.some((item) => item !== 0)) {
+          throw new Error("Incomplete hand landmarks");
+        }
+        const input = tf.tensor2d([features], [1, 63], "float32");
+        let output;
+        try {
+          output = model.predict(input);
+          const scores = await output.data();
+          if (scores.length !== 26 || Array.from(scores).some((n) => !Number.isFinite(n) || n < 0 || n > 1)) {
+            throw new Error("Invalid prediction scores");
+          }
+          return Array.from(scores, (confidence, index) => ({
+            label: String.fromCharCode(65 + index), confidence
+          })).sort((a, b) => b.confidence - a.confidence || a.label.localeCompare(b.label)).slice(0, 3);
+        } finally {
+          input.dispose();
+          output?.dispose();
+        }
+      }
+
+      function renderRanks(ranked) {
+        const pct = (item) => (item.confidence * 100).toFixed(1) + "%";
+        const top = ranked[0];
+        document.getElementById("predictionLetter").textContent = top ? top.label : "—";
+        document.getElementById("confidenceValue").textContent = top ? pct(top) : "—";
+        document.getElementById("confidenceBar").style.width = top ? pct(top) : "0%";
+        for (let n = 1; n <= 3; n++) {
+          const item = ranked[n - 1];
+          document.getElementById("top" + n + "Label").textContent = item ? "Letter " + item.label : "—";
+          document.getElementById("top" + n + "Pct").textContent = item ? pct(item) : "—";
+          document.getElementById("top" + n + "Bar").style.width = item ? pct(item) : "0%";
+        }
+      }
+
+      async function inspectPhoto(file) {
+        stopCamera();
+        const version = modeVersion;
+        if (!model || !visionFiles) {
+          setTranslation("The local model is not ready. Wait for it to finish loading.");
+          return;
+        }
+        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024) {
+          setTranslation("Choose a JPEG, PNG, or WebP image no larger than 8 MB.");
+          return;
+        }
+        const url = URL.createObjectURL(file);
+        cameraState.textContent = "Local image analysis";
+        setTranslation("Analyzing the image on this device…");
+        try {
+          const image = new Image();
+          image.src = url;
+          await image.decode();
+          if (version !== modeVersion) return;
+          if (!photoDetector) {
+            photoDetector = HandLandmarker.createFromOptions(visionFiles, {
+              baseOptions: {modelAssetPath: HAND_MODEL_URL, delegate: "CPU"},
+              runningMode: "IMAGE", numHands: 1,
+              minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6
+            }).catch((error) => { photoDetector = null; throw error; });
+          }
+          const detector = await photoDetector;
+          if (version !== modeVersion) return;
+          const canvas = document.createElement("canvas");
+          const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight));
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+          const points = detector.detect(canvas).landmarks?.[0];
+          if (!points) {
+            setTranslation("No hand detected. Try a photo with one entire hand clearly visible.");
+            return;
+          }
+          const ranked = await scoreHand(points);
+          if (version !== modeVersion) return;
+          renderRanks(ranked);
+          const {label, confidence} = ranked[0];
+          if (confidence < CONFIDENCE_THRESHOLD) {
+            setTranslation("The model is unsure. Try brighter lighting or a clearer angle.");
+          } else if (label === "J" || label === "Z") {
+            setTranslation("Possible " + label + ". A still image cannot confirm the required movement.");
+          } else {
+            currentPrediction = label;
+            setTranslation("Image suggests " + label + ". Select Add Letter if it looks right.");
+          }
+          refreshAddButton();
+        } catch (error) {
+          if (version === modeVersion) setTranslation("Could not analyze this photo locally. Try another image.");
+        } finally {
+          URL.revokeObjectURL(url);
         }
       }
 
@@ -327,6 +426,10 @@
       }
 
       function stopCamera() {
+        modeVersion++;
+        lastVideoTime = -1;
+        enableCameraBtn.disabled = false;
+        renderRanks([]);
         if (predictionLoop) {
           clearInterval(predictionLoop);
           predictionLoop = null;
@@ -348,6 +451,13 @@
         return tag === "input" || tag === "textarea" || event.ctrlKey || event.metaKey || event.altKey;
       }
 
+      const imageInput = document.getElementById("imageInput");
+      document.getElementById("uploadBtn").addEventListener("click", () => imageInput.click());
+      imageInput.addEventListener("change", async () => {
+        const file = imageInput.files[0];
+        imageInput.value = "";
+        if (file) await inspectPhoto(file);
+      });
       window.aslAppInitialized = true;
       enableCameraBtn.addEventListener("click", startCamera);
       startSessionBtn.addEventListener("click", startCamera);
@@ -398,7 +508,6 @@ window.addEventListener('unhandledrejection', () => {
 const modelObserver=new MutationObserver(()=>{const t=document.getElementById('backendText')?.textContent||'';const badge=document.getElementById('modelBadge');if(badge){badge.textContent=t;badge.style.background=t.includes('Ready')?'#e4fbf2':'#f1eaff';badge.style.color=t.includes('Ready')?'#087f5b':'#6842ba';}});
 const statusNode=document.getElementById('backendText');if(statusNode)modelObserver.observe(statusNode,{childList:true,characterData:true,subtree:true});
 const translateNode=document.getElementById('translationText');
-const predictionObserver=new MutationObserver(()=>{const t=translateNode?.textContent||'';const match=t.match(/Top prediction:\s*([A-Z])\s*\((\d+(?:\.\d+)?)%\)/i);if(match){const letter=match[1].toUpperCase(),pct=Number(match[2]);document.getElementById('predictionLetter').textContent=letter;document.getElementById('confidenceValue').textContent=pct.toFixed(1)+'%';document.getElementById('confidenceBar').style.width=Math.max(0,Math.min(100,pct))+'%';document.getElementById('top1Label').textContent='Letter '+letter;document.getElementById('top1Pct').textContent=pct.toFixed(1)+'%';document.getElementById('top1Bar').style.width=Math.max(0,Math.min(100,pct))+'%';}else if(t.includes('No hand detected')){document.getElementById('predictionLetter').textContent='—';document.getElementById('confidenceValue').textContent='—';document.getElementById('confidenceBar').style.width='0%';}});if(translateNode)predictionObserver.observe(translateNode,{childList:true,characterData:true,subtree:true});
 
 const translateObserver=new MutationObserver(()=>{const t=translateNode?.textContent||'';const badge=document.getElementById('cameraBadge');if(badge&&t.toLowerCase().includes('camera active')){badge.textContent='Camera Active';}else if(badge&&t.toLowerCase().includes('camera error')){badge.textContent='Camera Error';}});
 if(translateNode)translateObserver.observe(translateNode,{childList:true,characterData:true,subtree:true});
@@ -407,6 +516,5 @@ const badgeObserver=new MutationObserver(()=>{const active=feed.classList.contai
 badgeObserver.observe(feed,{attributes:true,attributeFilter:['class']});
 document.getElementById('pauseBtn')?.addEventListener('click',()=>{const btn=document.getElementById('pauseBtn');if(!feed.srcObject){document.getElementById('enableCameraBtn').click();return;}if(feed.paused){feed.play();btn.textContent='Ⅱ Pause';}else{feed.pause();btn.textContent='▶ Resume';}});
 document.getElementById('webcamBtn')?.addEventListener('click',()=>document.getElementById('enableCameraBtn').click());
-document.getElementById('uploadBtn')?.addEventListener('click',()=>alert('Image upload is not implemented yet. Use the webcam for live recognition.'));
 </script>
 </body></html>

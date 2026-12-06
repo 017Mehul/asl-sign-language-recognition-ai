@@ -24,3 +24,8 @@ Camera access requires HTTPS or localhost. The first visit downloads the model a
 ## Important model compatibility note
 
 The conversion workflow verifies that the source labels are A–Z and creates TensorFlow.js files, but it cannot guarantee identical accuracy across the Python MediaPipe and browser MediaPipe runtimes. Validate predictions with a real webcam after deployment. This project classifies static alphabet hand shapes; it is not continuous ASL sentence translation, and motion-based J/Z may be less reliable.
+
+
+### Analyze a local photo
+
+Select **Upload Image** and choose JPEG, PNG, or WebP up to 8 MB. The webcam stops; the browser uses a separate MediaPipe IMAGE detector and the same classifier. The app does not upload or keep the photo. Review all three scores and pick **Add Letter** only if the result looks right. No hand, low scores, and possible motion-based J/Z results cannot be appended from a photo. Choose **Webcam** to return to live recognition. Signer-disjoint testing still requires consented, signer-labeled images or recordings not included here.
