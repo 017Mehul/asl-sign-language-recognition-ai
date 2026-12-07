@@ -18,6 +18,12 @@ jobs:
         with:
           node-version: 22
       - run: node --test tests/browser-photo.test.cjs
+      - name: Test the shipped TensorFlow.js model
+        run: |
+          scratch="$(mktemp -d)"
+          printf '%s\n' '{"name":"asl-artifact-ci","private":true}' > "$scratch/package.json"
+          npm install --prefix "$scratch" --no-package-lock --ignore-scripts --no-audit --no-fund @tensorflow/tfjs@4.22.0
+          NODE_PATH="$scratch/node_modules" node --test frontend/tests/model-artifact.test.cjs
 
   test:
     runs-on: ubuntu-latest
