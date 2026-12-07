@@ -23,6 +23,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.append(str(ROOT_DIR))
 
 from utils.feature_extraction import HandLandmarkExtractor  # noqa: E402
+from training.check_release_report import artifact_sha256  # noqa: E402
 from training.signer_split import signer_disjoint_split  # noqa: E402
 
 LOGGER = logging.getLogger("train_model")
@@ -306,6 +307,7 @@ def run_training(args: argparse.Namespace) -> None:
 
     metrics_payload = {
         "test_accuracy": accuracy,
+        "artifacts_sha256": {"model": artifact_sha256(model_output), "labels": artifact_sha256(labels_output)},
         "evaluation_protocol": protocol,
         "num_classes": len(classes),
         "classes": classes,

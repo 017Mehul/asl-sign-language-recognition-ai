@@ -51,8 +51,8 @@ Android, iOS and desktop. Do not present static-letter scores as verification
 of motion letters or claim continuous ASL translation. These device and
 real-data release checks are not represented by mocked CI.
 
-`python training/check_release_report.py <report.json> --min-signers 5 --min-support 20 --min-f1 .85 --min-recall .70`
-illustrates machine-checking a signer-disjoint report. Set thresholds with
+`python training/check_release_report.py <report.json> --model models/asl_model.h5 --labels models/labels.json --min-signers 5 --min-support 20 --min-f1 .85 --min-recall .70`
+illustrates machine-checking a signer-disjoint report against the exact Keras model and ordered label files. Retrain to generate artifact hashes for older reports. The separately converted browser model still needs its own compatibility test. Set thresholds with
 reviewers before training; these example values are not validated clinical or
 accessibility standards. The gate does not authenticate the provenance or consent
 of its input and does not verify continuous signing or device compatibility.
