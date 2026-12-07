@@ -48,6 +48,7 @@
 </div>
     <script type="module">
       import * as tf from "https://esm.sh/@tensorflow/tfjs@4.22.0";
+      import { registerKerasNormalization } from "./keras-normalization.mjs";
       import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/vision_bundle.mjs";
 
       // Register the Keras feature-normalization layer before loading the converted model.
@@ -167,6 +168,8 @@
         if (scale < 1e-6) return new Array(63).fill(0);
         return centered.flatMap((point) => point.map((coordinate) => coordinate / scale));
       }
+
+      registerKerasNormalization(tf);
 
       async function initializeModels() {
         if (initializing || model) return;
