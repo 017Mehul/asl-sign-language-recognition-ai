@@ -33,7 +33,7 @@
 <section class="workspace" id="try">
 <div>
 <div class="section-head"><div class="section-title"><span class="section-icon">▣</span>Camera &amp; Local Image</div><span class="status-pill" id="cameraBadge">Camera Inactive</span></div>
-<div class="camera-card"><video id="cameraFeed" class="feed" autoplay muted playsinline></video><input id="imageInput" type="file" accept="image/jpeg,image/png,image/webp" hidden><canvas id="captureCanvas" width="640" height="480" class="sr-only"></canvas><div id="cameraOverlay" class="overlay"><div class="cam-icon">▣</div><strong id="cameraState">Your camera is waiting</strong><p>Allow camera access to start recognizing ASL signs.</p><button id="enableCameraBtn" class="enable-btn" type="button">Enable Camera &nbsp;→</button></div><div class="camera-controls"><button id="webcamBtn" class="selected" type="button">◎ &nbsp;Webcam</button><button id="uploadBtn" type="button">▧ &nbsp;Upload Image</button><button id="pauseBtn" type="button">Ⅱ &nbsp;Pause</button></div></div>
+<div class="camera-card"><video id="cameraFeed" class="feed" autoplay muted playsinline></video><input id="imageInput" type="file" accept="image/jpeg,image/png,image/webp" hidden><canvas id="captureCanvas" width="640" height="480" class="sr-only"></canvas><div id="cameraOverlay" class="overlay"><div class="cam-icon">▣</div><strong id="cameraState">Your camera is waiting</strong><p>Allow camera access to start recognizing ASL signs.</p><button id="enableCameraBtn" class="enable-btn" type="button">Enable Camera &nbsp;→</button></div><div class="camera-controls"><button id="webcamBtn" class="selected" type="button">◎ &nbsp;Webcam</button><button id="uploadBtn" type="button">▧ &nbsp;Upload Image</button><button id="stopBtn" type="button" disabled>■ &nbsp;Stop camera</button></div></div>
 </div>
 <div class="right-col">
 <div><div class="section-head"><div class="section-title"><span class="section-icon">▥</span>Prediction</div><span class="status-pill" id="modelBadge">Loading AI…</span></div>
@@ -100,6 +100,7 @@
       const cameraFeed = document.getElementById("cameraFeed");
       const cameraOverlay = document.getElementById("cameraOverlay");
       const enableCameraBtn = document.getElementById("enableCameraBtn");
+      const stopBtn = document.getElementById("stopBtn");
       const startSessionBtn = document.getElementById("startSessionBtn");
       const addBtn = document.getElementById("addBtn");
       const spaceBtn = document.getElementById("spaceBtn");
@@ -117,6 +118,7 @@
       let visionFiles;
       let modeVersion = 0;
       let cameraPending = false;
+      let initializing = false;
       let lastVideoTime = -1;
       let recentPredictions = [];
       let sentence = localStorage.getItem("aslSentence") || "";
@@ -167,13 +169,16 @@
       }
 
       async function initializeModels() {
+        if (initializing || model) return;
+        initializing = true;
+        let candidate;
         setModelStatus(false, "Loading Local AI");
         setTranslation("Loading the sign recognition model into your browser…");
         try {
           await tf.ready();
-          model = await tf.loadLayersModel(MODEL_URL);
-          if (model.inputs[0].shape[model.inputs[0].shape.length - 1] !== 63 ||
-              model.outputs[0].shape[model.outputs[0].shape.length - 1] !== 26) {
+          candidate = await tf.loadLayersModel(MODEL_URL);
+          if (candidate.inputs[0].shape[candidate.inputs[0].shape.length - 1] !== 63 ||
+              candidate.outputs[0].shape[candidate.outputs[0].shape.length - 1] !== 26) {
             throw new Error("Model shape must be 63 input features and 26 A–Z outputs.");
           }
           const vision = await FilesetResolver.forVisionTasks(WASM_URL);
@@ -193,26 +198,37 @@
             handLandmarkerOptions.baseOptions.delegate = "CPU";
             handLandmarker = await HandLandmarker.createFromOptions(vision, handLandmarkerOptions);
           }
+          model = candidate;
+          enableCameraBtn.textContent = "Enable Camera →";
           setModelStatus(true, "Local AI Ready");
           setTranslation("Ready. Enable your camera and hold an ASL alphabet sign in frame.");
         } catch (error) {
+          candidate?.dispose?.();
           console.error("Local model initialization failed:", error);
           setModelStatus(false, "Model Not Ready");
           setTranslation("Could not load browser model. Ensure frontend/models/asl_tfjs/model.json exists and the site is served over HTTPS. " + error.message);
           enableCameraBtn.disabled = false;
           enableCameraBtn.textContent = "Retry Camera Setup →";
           startSessionBtn.disabled = false;
+        } finally {
+          initializing = false;
         }
       }
 
       async function startCamera() {
         if (mediaStream || cameraPending) return;
         if (!model || !handLandmarker) {
-          setTranslation("The local model is still loading or failed to load.");
+          if (!initializing) await initializeModels();
+          else setTranslation("The local model is still loading.");
+          return;
+        }
+        if (!navigator.mediaDevices?.getUserMedia) {
+          setTranslation("Camera access needs HTTPS or localhost and a supported browser. You can still choose a local photo.");
           return;
         }
         const version = ++modeVersion;
         cameraPending = true;
+        stopBtn.disabled = false;
         currentPrediction = null;
         refreshAddButton();
         enableCameraBtn.disabled = true;
@@ -223,7 +239,13 @@
             audio: false
           });
           if (version !== modeVersion) { stream.getTracks().forEach((track) => track.stop()); return; }
+          if (document.hidden) { stream.getTracks().forEach((track) => track.stop()); stopCamera(); return; }
           mediaStream = stream;
+          for (const track of stream.getTracks()) track.addEventListener("ended", () => {
+            if (version !== modeVersion) return;
+            stopCamera();
+            setTranslation("Camera disconnected. Choose Webcam to try again or select a photo.");
+          }, {once:true});
           cameraFeed.srcObject = mediaStream;
           await cameraFeed.play();
           if (version !== modeVersion) return;
@@ -235,11 +257,11 @@
           predictionLoop = window.setInterval(predictFrame, 180);
         } catch (error) {
           if (version !== modeVersion) return;
+          stopCamera();
           cameraState.textContent = "Camera unavailable";
-          setTranslation("Camera error: " + error.message + ". Allow camera access and use HTTPS or localhost.");
-          if (mediaStream) mediaStream.getTracks().forEach((track) => track.stop());
-          mediaStream = null;
-          enableCameraBtn.disabled = false;
+          setTranslation(error.name === "NotAllowedError"
+            ? "Camera permission was denied. Allow access in your browser or select a local photo."
+            : "Camera not available. Check if another app is using it or select a local photo.");
         } finally {
           cameraPending = false;
         }
@@ -328,6 +350,53 @@
         }
       }
 
+      // Sniff encoded dimensions before invoking the browser image decoder.
+      function photoDimensions(bytes, type) {
+        const data = new DataView(bytes);
+        const has = (pos, chars) => pos >= 0 && pos + chars.length <= data.byteLength &&
+          Array.from(chars).every((letter, i) => data.getUint8(pos + i) === letter.charCodeAt(0));
+        if (type === "image/png" && data.byteLength >= 24 &&
+            data.getUint32(0) === 0x89504e47 && data.getUint32(4) === 0x0d0a1a0a &&
+            data.getUint32(8) === 13 && has(12, "IHDR")) {
+          return [data.getUint32(16), data.getUint32(20)];
+        }
+        if (type === "image/jpeg" && data.byteLength >= 4 && data.getUint16(0) === 0xffd8) {
+          let pos = 2;
+          const frameMarkers = new Set([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf]);
+          while (pos + 4 <= data.byteLength && data.getUint8(pos++) === 0xff) {
+            while (pos < data.byteLength && data.getUint8(pos) === 0xff) pos++;
+            if (pos + 3 > data.byteLength) break;
+            const marker = data.getUint8(pos++);
+            if (marker === 0xda || marker === 0xd9) break;
+            const length = data.getUint16(pos);
+            if (length < 2 || pos + length > data.byteLength) break;
+            if (frameMarkers.has(marker) && length >= 8) {
+              return [data.getUint16(pos + 5), data.getUint16(pos + 3)];
+            }
+            pos += length;
+          }
+        }
+        if (type === "image/webp" && data.byteLength >= 30 && has(0, "RIFF") && has(8, "WEBP")) {
+          const size = data.getUint32(16, true);
+          if (size > data.byteLength - 20) return null;
+          const get24 = (i) => data.getUint8(i) + (data.getUint8(i+1) << 8) + (data.getUint8(i+2) << 16);
+          if (size >= 10 && has(12, "VP8X") && !(data.getUint8(20) & 2)) return [1 + get24(24), 1 + get24(27)];
+          if (size >= 5 && has(12, "VP8L") && data.getUint8(20) === 0x2f) {
+            const packed = data.getUint32(21, true);
+            return [1 + (packed & 0x3fff), 1 + ((packed >>> 14) & 0x3fff)];
+          }
+          if (size >= 10 && has(12, "VP8 ") && data.getUint8(23) === 0x9d &&
+              data.getUint8(24) === 0x01 && data.getUint8(25) === 0x2a) {
+            return [data.getUint16(26, true) & 0x3fff, data.getUint16(28, true) & 0x3fff];
+          }
+        }
+        return null;
+      }
+
+      function photoFits(width, height) {
+        return width > 0 && height > 0 && width <= 8192 && height <= 8192 && width * height <= 16000000;
+      }
+
       async function inspectPhoto(file) {
         stopCamera();
         const version = modeVersion;
@@ -339,14 +408,25 @@
           setTranslation("Choose a JPEG, PNG, or WebP image no larger than 8 MB.");
           return;
         }
-        const url = URL.createObjectURL(file);
+        let url, canvas;
         cameraState.textContent = "Local image analysis";
         setTranslation("Analyzing the image on this device…");
         try {
+          const dimensions = photoDimensions(await file.arrayBuffer(), file.type);
+          if (version !== modeVersion) return;
+          if (!dimensions || !photoFits(...dimensions)) {
+            setTranslation("Choose a valid still photo no larger than 16 megapixels.");
+            return;
+          }
+          url = URL.createObjectURL(file);
           const image = new Image();
           image.src = url;
           await image.decode();
           if (version !== modeVersion) return;
+          if (!photoFits(image.naturalWidth, image.naturalHeight)) {
+            setTranslation("The decoded photo is too large. Resize it before trying again.");
+            return;
+          }
           if (!photoDetector) {
             photoDetector = HandLandmarker.createFromOptions(visionFiles, {
               baseOptions: {modelAssetPath: HAND_MODEL_URL, delegate: "CPU"},
@@ -356,7 +436,7 @@
           }
           const detector = await photoDetector;
           if (version !== modeVersion) return;
-          const canvas = document.createElement("canvas");
+          canvas = document.createElement("canvas");
           const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight));
           canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
           canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -382,7 +462,8 @@
         } catch (error) {
           if (version === modeVersion) setTranslation("Could not analyze this photo locally. Try another image.");
         } finally {
-          URL.revokeObjectURL(url);
+          if (url) URL.revokeObjectURL(url);
+          if (canvas) canvas.width = canvas.height = 0;
         }
       }
 
@@ -429,6 +510,7 @@
         modeVersion++;
         lastVideoTime = -1;
         enableCameraBtn.disabled = false;
+        stopBtn.disabled = true;
         renderRanks([]);
         if (predictionLoop) {
           clearInterval(predictionLoop);
@@ -461,12 +543,19 @@
       window.aslAppInitialized = true;
       enableCameraBtn.addEventListener("click", startCamera);
       startSessionBtn.addEventListener("click", startCamera);
+      stopBtn.addEventListener("click", () => { stopCamera(); setTranslation("Camera access stopped."); });
       addBtn.addEventListener("click", addLetter);
       spaceBtn.addEventListener("click", addSpace);
       backspaceBtn.addEventListener("click", backspace);
       clearBtn.addEventListener("click", clearSentence);
       speakBtn.addEventListener("click", speakSentence);
-      window.addEventListener("pagehide", stopCamera);
+      window.addEventListener("pagehide", () => {
+        stopCamera();
+        // Release the lazy photo detector; a later visit can create a fresh one.
+        const oldPhotoDetector = photoDetector;
+        photoDetector = null;
+        oldPhotoDetector?.then((detector) => detector.close?.()).catch(() => {});
+      });
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) stopCamera();
       });
@@ -514,7 +603,6 @@ if(translateNode)translateObserver.observe(translateNode,{childList:true,charact
 const feed=document.getElementById('cameraFeed');
 const badgeObserver=new MutationObserver(()=>{const active=feed.classList.contains('active');const b=document.getElementById('cameraBadge');if(b&&active)b.textContent='Camera Active';else if(b&&!active)b.textContent='Camera Inactive';});
 badgeObserver.observe(feed,{attributes:true,attributeFilter:['class']});
-document.getElementById('pauseBtn')?.addEventListener('click',()=>{const btn=document.getElementById('pauseBtn');if(!feed.srcObject){document.getElementById('enableCameraBtn').click();return;}if(feed.paused){feed.play();btn.textContent='Ⅱ Pause';}else{feed.pause();btn.textContent='▶ Resume';}});
 document.getElementById('webcamBtn')?.addEventListener('click',()=>document.getElementById('enableCameraBtn').click());
 </script>
 </body></html>

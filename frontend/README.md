@@ -33,3 +33,26 @@ Select **Upload Image** and choose JPEG, PNG, or WebP up to 8 MB. The webcam sto
 ### Evaluate on unseen signers
 
 For a consented landmark CSV containing label, 63 feature values, and a pseudonymous signer_id for every selected row, run `python training/train_model.py --csv_path dataset/landmarks.csv --signer-disjoint`. This mode ignores unannotated image directories and keeps each person entirely in one of training, early-stopping validation, or test. The metrics JSON reports aggregate signer counts but never signer IDs. Keep signer identifiers and raw photos private. The old sample-stratified mode is not an unseen-signer benchmark. No new model accuracy is claimed.
+
+### Browser production checklist
+
+Use HTTPS or localhost for the camera. The Stop camera control releases media
+tracks; the same happens on a hidden tab or when switching to an image. Denied
+or disconnected cameras can be retried without uploading a photo. Photos are
+checked for JPEG, PNG, or still WebP format, at most 8 MB encoded, 16 megapixels,
+and 8192 pixels per edge before the decoder is invoked. The temporary object
+URL is revoked and image processing never sends photo bytes to a server. The
+model and MediaPipe dependencies still require the network on a first load.
+
+Before labeling the model release-ready: run the signer-disjoint benchmark
+on consented A–Z data and publish per-letter results and test signer count;
+test the browser with real cameras and permission-denial/recovery on current
+Android, iOS and desktop. Do not present static-letter scores as verification
+of motion letters or claim continuous ASL translation. These device and
+real-data release checks are not represented by mocked CI.
+
+`python training/check_release_report.py <report.json> --min-signers 5 --min-support 20 --min-f1 .85 --min-recall .70`
+illustrates machine-checking a signer-disjoint report. Set thresholds with
+reviewers before training; these example values are not validated clinical or
+accessibility standards. The gate does not authenticate the provenance or consent
+of its input and does not verify continuous signing or device compatibility.
