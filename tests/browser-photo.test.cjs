@@ -4,6 +4,8 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const html = fs.readFileSync(require("node:path").join(__dirname, "../frontend/index.html"), "utf8");
 const source = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/^\s*import.*$/gm, "");
+const normalization = fs.readFileSync(require("node:path").join(__dirname, "../frontend/keras-normalization.mjs"), "utf8")
+  .replace(/^export /m, "");
 function png(width=640,height=480) {
   const bytes=new ArrayBuffer(24);
   const data=new DataView(bytes);
@@ -38,7 +40,7 @@ function fixture({top=2, score=.9, hand=true, deny=false}={}) {
   const URL={createObjectURL(){calls.create++;return "blob:photo";},revokeObjectURL(){calls.revoke++;}};
   const context={document,window,localStorage,tf,HandLandmarker,FilesetResolver:{async forVisionTasks(){return {};}},
     Image,URL,console,navigator,clearInterval(){}};
-  const ready=vm.runInNewContext(source,context);
+  const ready=vm.runInNewContext(normalization + "\n" + source,context);
   return {get,calls,ready,async upload(file=png()) {
     this.get("imageInput").files=[file];
     await this.get("imageInput").events.change();
